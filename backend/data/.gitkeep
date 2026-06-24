@@ -1,0 +1,2 @@
+# Keeps the SQLite data directory in version control without committing the DB file.
+# The seeded database (refund_agent.db) is created here at runtime and is gitignored.

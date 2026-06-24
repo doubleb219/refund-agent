@@ -1,0 +1,49 @@
+services:
+  backend:
+    build: ./backend
+    container_name: refund-agent-backend
+    ports:
+      - "8000:8000"
+    environment:
+      # Absolute SQLite path inside the container (four slashes = absolute path)
+      - DATABASE_URL=sqlite:////app/data/refund_agent.db
+      # Optional: leave empty to run with the deterministic offline LLM fallback
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - LLM_MODEL=${LLM_MODEL:-claude-haiku-4-5-20251001}
+      - CORS_ORIGINS=http://localhost:5173,http://localhost:5174,http://localhost:3000
+      - ENABLE_RETRY_DEMO=true
+      # Auth (demo defaults; override in a real deployment)
+      - AUTH_SECRET=${AUTH_SECRET:-dev-insecure-auth-secret-change-me}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin1234}
+    volumes:
+      - ./backend/data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://localhost:8000/healthz').status==200 else sys.exit(1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  frontend:
+    build: ./frontend
+    container_name: refund-agent-storefront
+    ports:
+      - "5173:5173"
+    environment:
+      # The browser runs on the host, so it reaches the backend via the mapped port
+      - VITE_API_BASE=http://localhost:8000
+    depends_on:
+      backend:
+        condition: service_started
+
+  admin:
+    build: ./admin
+    container_name: refund-agent-admin
+    ports:
+      - "5174:5174"
+    environment:
+      - VITE_API_BASE=http://localhost:8000
+    depends_on:
+      backend:
+        condition: service_started
